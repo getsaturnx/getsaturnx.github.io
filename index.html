@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SaturnX — Roblox Executor</title>
+<meta name="description" content="SaturnX — download.">
+<link rel="icon" type="image/svg+xml" href="saturnx-icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#070707; --line:rgba(255,255,255,.12); --line2:rgba(255,255,255,.08);
+    --text:#f5f5f5; --muted:#a3a3a3; --dim:#737373;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{
+    background:var(--bg); color:var(--text); min-height:100vh;
+    font-family:'Inter',system-ui,-apple-system,Segoe UI,sans-serif;
+    overflow-x:hidden; -webkit-font-smoothing:antialiased;
+  }
+  ::selection{background:#fff;color:#000}
+
+  /* ---------- Liquid + screentone + wave background ---------- */
+  #liquid-wrap{position:fixed;inset:0;z-index:0;overflow:hidden;background:
+    radial-gradient(1100px 700px at 50% -10%, #1c1c1c 0%, #0a0a0a 55%, #070707 100%);}
+  #gooCanvas{position:absolute;inset:0;width:100%;height:100%;opacity:.5;filter:url(#goo)}
+  #fxCanvas{position:absolute;inset:0;width:100%;height:100%}
+
+  .tone{position:absolute;inset:0;pointer-events:none}
+  .tone-dots{
+    background-image:
+      radial-gradient(circle, rgba(255,255,255,.20) 1.1px, transparent 1.7px),
+      radial-gradient(circle, rgba(255,255,255,.10) 1.1px, transparent 1.7px);
+    background-size:15px 15px, 15px 15px;
+    background-position:0 0, 7.5px 7.5px;
+    opacity:.5; animation:toneDrift 26s ease-in-out infinite alternate;
+    -webkit-mask-image:radial-gradient(ellipse 90% 70% at 50% 40%, #000 30%, transparent 78%);
+            mask-image:radial-gradient(ellipse 90% 70% at 50% 40%, #000 30%, transparent 78%);
+  }
+  @keyframes toneDrift{from{background-position:0 0,7.5px 7.5px}to{background-position:46px 30px,53.5px 37.5px}}
+  .tone-hatch-tr{
+    background:repeating-linear-gradient(-45deg, rgba(255,255,255,.16) 0 1.4px, transparent 1.4px 8px);
+    -webkit-mask-image:radial-gradient(ellipse 55% 45% at 92% 4%, #000 20%, transparent 72%);
+            mask-image:radial-gradient(ellipse 55% 45% at 92% 4%, #000 20%, transparent 72%);
+  }
+  .tone-hatch-bl{
+    background:
+      repeating-linear-gradient(45deg, rgba(255,255,255,.13) 0 1.3px, transparent 1.3px 9px),
+      repeating-linear-gradient(-45deg, rgba(255,255,255,.09) 0 1.3px, transparent 1.3px 9px);
+    -webkit-mask-image:radial-gradient(ellipse 55% 45% at 4% 96%, #000 20%, transparent 72%);
+            mask-image:radial-gradient(ellipse 55% 45% at 4% 96%, #000 20%, transparent 72%);
+  }
+  .tone-burst{
+    background-image:radial-gradient(circle, rgba(255,255,255,.22) 2.6px, transparent 3.4px);
+    background-size:24px 24px;
+    -webkit-mask-image:radial-gradient(ellipse 42% 38% at 0% 0%, #000 15%, transparent 75%);
+            mask-image:radial-gradient(ellipse 42% 38% at 0% 0%, #000 15%, transparent 75%);
+  }
+  .tone-frame{inset:14px;border:1px solid rgba(255,255,255,.05)}
+
+  .waves{position:absolute;left:0;right:0;bottom:0;height:190px;pointer-events:none;overflow:hidden}
+  .wave-svg{position:absolute;bottom:0;left:0;width:200%;height:100%;display:block}
+  .wave-back{animation:waveSlide 11s linear infinite;opacity:.75;filter:blur(1.6px)}
+  .wave-mid{animation:waveSlide 7s linear infinite reverse}
+  .wave-front{animation:waveSlide 5s linear infinite;filter:drop-shadow(0 -8px 14px rgba(255,255,255,.10))}
+  @keyframes waveSlide{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+  .glint{stroke-dasharray:42 322;animation:glintMove 4.5s linear infinite}
+  .glint.slow{animation-duration:7s}
+  @keyframes glintMove{from{stroke-dashoffset:728}to{stroke-dashoffset:0}}
+  .wave-shine{position:absolute;bottom:16px;width:300px;height:56px;border-radius:50%;pointer-events:none;
+    background:radial-gradient(ellipse,rgba(255,255,255,.20),transparent 70%);filter:blur(7px);
+    animation:shinePulse 5.5s ease-in-out infinite}
+  @keyframes shinePulse{0%,100%{opacity:.25;transform:translateX(0) scaleX(1)}50%{opacity:.75;transform:translateX(26px) scaleX(1.18)}}
+
+  .grain{position:absolute;inset:0;opacity:.05;pointer-events:none;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");}
+  .vignette{position:absolute;inset:0;pointer-events:none;
+    background:radial-gradient(ellipse at center, transparent 45%, rgba(0,0,0,.55) 100%);}
+
+  .site{position:relative;z-index:1;min-height:100vh;display:flex;flex-direction:column}
+
+  /* ---------- Nav ---------- */
+  nav{
+    backdrop-filter:blur(16px) saturate(1.2);-webkit-backdrop-filter:blur(16px);
+    background:rgba(7,7,7,.55);border-bottom:1px solid var(--line2);
+  }
+  .nav-inner{max-width:1160px;margin:auto;padding:14px 24px;display:flex;align-items:center;gap:28px}
+  .brand{display:flex;align-items:center;gap:12px;text-decoration:none;color:var(--text)}
+  .brand-mark{width:38px;height:38px;display:grid;place-items:center;flex:none}
+  .brand-mark img{width:100%;height:100%;object-fit:contain;display:block;filter:drop-shadow(0 2px 10px rgba(255,255,255,.22))}
+  .brand-name{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:19px;letter-spacing:.02em}
+  .brand-name span{color:var(--muted);font-weight:500}
+  .btn{
+    display:inline-flex;align-items:center;gap:9px;border:none;cursor:pointer;text-decoration:none;
+    font-family:inherit;font-weight:600;border-radius:99px;transition:transform .18s,background .2s,box-shadow .2s;
+  }
+  .btn:active{transform:scale(.96)}
+  .btn svg{width:17px;height:17px;flex:none}
+  .btn-nav{background:#fff;color:#000;font-size:14px;padding:10px 18px;margin-left:auto}
+  .btn-nav:hover{background:#d4d4d4;box-shadow:0 6px 22px rgba(255,255,255,.18)}
+
+  /* ---------- Hero: name + download, that's it ---------- */
+  .hero{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:40px 24px 120px}
+  h1{
+    font-family:'Space Grotesk',sans-serif;font-weight:700;letter-spacing:-.03em;line-height:.95;
+    font-size:clamp(58px,11vw,124px);
+    background:linear-gradient(180deg,#fff 30%,#8a8a8a 110%);-webkit-background-clip:text;background-clip:text;color:transparent;
+  }
+  .tagline{font-size:clamp(16px,2.2vw,20px);color:var(--muted);margin-top:20px}
+  .btn-download{
+    background:#fff;color:#000;font-size:16px;padding:18px 34px;margin-top:36px;
+    box-shadow:0 14px 40px rgba(255,255,255,.16),inset 0 -2px 0 rgba(0,0,0,.15);
+  }
+  .btn-download:hover{transform:translateY(-2px);background:#e8e8e8;box-shadow:0 20px 48px rgba(255,255,255,.22)}
+  .hint{margin-top:20px;font-size:13px;color:var(--dim)}
+
+  #toast{
+    position:fixed;left:50%;bottom:28px;transform:translate(-50%,80px);z-index:99;opacity:0;pointer-events:none;
+    background:#fff;color:#000;font-weight:600;font-size:14.5px;padding:14px 24px;border-radius:99px;
+    box-shadow:0 18px 50px rgba(0,0,0,.55);transition:.4s cubic-bezier(.2,.9,.3,1.2);display:flex;gap:9px;align-items:center;
+  }
+  #toast.show{transform:translate(-50%,0);opacity:1}
+  #toast svg{width:17px;height:17px}
+
+  @media(prefers-reduced-motion:reduce){
+    .tone-dots,.wave-svg,.wave-shine,.glint{animation:none}
+  }
+</style>
+</head>
+<body>
+
+<!-- goo filter: makes canvas blobs merge like liquid -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <filter id="goo">
+      <feGaussianBlur in="SourceGraphic" stdDeviation="14" result="blur"/>
+      <feColorMatrix in="blur" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 26 -11" result="goo"/>
+      <feComposite in="SourceGraphic" in2="goo" operator="atop"/>
+    </filter>
+  </defs>
+</svg>
+
+<div id="liquid-wrap" aria-hidden="true">
+  <!-- manga screentone layers -->
+  <div class="tone tone-dots"></div>
+  <div class="tone tone-hatch-tr"></div>
+  <div class="tone tone-hatch-bl"></div>
+  <div class="tone tone-burst"></div>
+  <div class="tone tone-frame"></div>
+  <!-- little 3D water waves -->
+  <div class="waves">
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+      <defs>
+        <linearGradient id="wGradBack" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#ffffff" stop-opacity=".16"/><stop offset=".45" stop-color="#ffffff" stop-opacity=".06"/><stop offset="1" stop-color="#000000" stop-opacity=".30"/>
+        </linearGradient>
+        <linearGradient id="wGradMid" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#ffffff" stop-opacity=".22"/><stop offset=".4" stop-color="#ffffff" stop-opacity=".08"/><stop offset="1" stop-color="#000000" stop-opacity=".50"/>
+        </linearGradient>
+        <linearGradient id="wGradFront" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#ffffff" stop-opacity=".20"/><stop offset=".35" stop-color="#ffffff" stop-opacity=".09"/><stop offset="1" stop-color="#050505" stop-opacity=".78"/>
+        </linearGradient>
+        <linearGradient id="crestGrad" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="720" y2="0" spreadMethod="repeat">
+          <stop offset="0" stop-color="#ffffff" stop-opacity="0"/><stop offset=".18" stop-color="#ffffff" stop-opacity=".45"/><stop offset=".38" stop-color="#ffffff" stop-opacity=".95"/><stop offset=".55" stop-color="#ffffff" stop-opacity="0"/><stop offset=".78" stop-color="#ffffff" stop-opacity=".30"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+        </linearGradient>
+        <filter id="soft2" x="-5%" y="-40%" width="110%" height="180%"><feGaussianBlur stdDeviation="2.2"/></filter>
+      </defs>
+    </svg>
+    <span class="wave-shine" style="left:10%"></span>
+    <span class="wave-shine" style="left:44%;bottom:30px;animation-delay:-2s;width:220px"></span>
+    <span class="wave-shine" style="right:12%;bottom:8px;animation-delay:-3.5s;width:340px"></span>
+    <svg class="wave-svg wave-back" viewBox="0 0 2880 200" preserveAspectRatio="none">
+      <path fill="url(#wGradBack)" d="M0,112 C120,58 240,166 360,112 C480,166 600,58 720,112 C840,58 960,166 1080,112 C1200,166 1320,58 1440,112 C1560,58 1680,166 1800,112 C1920,166 2040,58 2160,112 C2280,58 2400,166 2520,112 C2640,166 2760,58 2880,112 L2880,200 L0,200 Z"/>
+      <path fill="none" stroke="url(#crestGrad)" stroke-width="2" d="M0,112 C120,58 240,166 360,112 C480,166 600,58 720,112 C840,58 960,166 1080,112 C1200,166 1320,58 1440,112 C1560,58 1680,166 1800,112 C1920,166 2040,58 2160,112 C2280,58 2400,166 2520,112 C2640,166 2760,58 2880,112"/>
+    </svg>
+    <svg class="wave-svg wave-mid" viewBox="0 0 2880 200" preserveAspectRatio="none" style="height:78%;bottom:14px">
+      <path fill="url(#wGradMid)" d="M0,132 C120,84 240,180 360,132 C480,180 600,84 720,132 C840,84 960,180 1080,132 C1200,180 1320,84 1440,132 C1560,84 1680,180 1800,132 C1920,180 2040,84 2160,132 C2280,84 2400,180 2520,132 C2640,180 2760,84 2880,132 L2880,200 L0,200 Z"/>
+      <path fill="none" stroke="rgba(0,0,0,.55)" stroke-width="4" filter="url(#soft2)" transform="translate(0 6)" d="M0,132 C120,84 240,180 360,132 C480,180 600,84 720,132 C840,84 960,180 1080,132 C1200,180 1320,84 1440,132 C1560,84 1680,180 1800,132 C1920,180 2040,84 2160,132 C2280,84 2400,180 2520,132 C2640,180 2760,84 2880,132"/>
+      <path fill="none" stroke="rgba(255,255,255,.15)" stroke-width="1.2" transform="translate(0 16)" d="M0,132 C120,84 240,180 360,132 C480,180 600,84 720,132 C840,84 960,180 1080,132 C1200,180 1320,84 1440,132 C1560,84 1680,180 1800,132 C1920,180 2040,84 2160,132 C2280,84 2400,180 2520,132 C2640,180 2760,84 2880,132"/>
+      <path fill="none" stroke="rgba(255,255,255,.09)" stroke-width="1.1" transform="translate(0 32)" d="M0,132 C120,84 240,180 360,132 C480,180 600,84 720,132 C840,84 960,180 1080,132 C1200,180 1320,84 1440,132 C1560,84 1680,180 1800,132 C1920,180 2040,84 2160,132 C2280,84 2400,180 2520,132 C2640,180 2760,84 2880,132"/>
+      <path fill="none" stroke="url(#crestGrad)" stroke-width="2.2" d="M0,132 C120,84 240,180 360,132 C480,180 600,84 720,132 C840,84 960,180 1080,132 C1200,180 1320,84 1440,132 C1560,84 1680,180 1800,132 C1920,180 2040,84 2160,132 C2280,84 2400,180 2520,132 C2640,180 2760,84 2880,132"/>
+      <path class="glint slow" fill="none" stroke="#ffffff" stroke-opacity=".85" stroke-width="3" stroke-linecap="round" d="M0,132 C120,84 240,180 360,132 C480,180 600,84 720,132 C840,84 960,180 1080,132 C1200,180 1320,84 1440,132 C1560,84 1680,180 1800,132 C1920,180 2040,84 2160,132 C2280,84 2400,180 2520,132 C2640,180 2760,84 2880,132"/>
+    </svg>
+    <svg class="wave-svg wave-front" viewBox="0 0 2880 200" preserveAspectRatio="none" style="height:52%;bottom:0">
+      <path fill="url(#wGradFront)" d="M0,146 C120,106 240,186 360,146 C480,186 600,106 720,146 C840,106 960,186 1080,146 C1200,186 1320,106 1440,146 C1560,106 1680,186 1800,146 C1920,186 2040,106 2160,146 C2280,106 2400,186 2520,146 C2640,186 2760,106 2880,146 L2880,200 L0,200 Z"/>
+      <path fill="none" stroke="rgba(0,0,0,.65)" stroke-width="5" filter="url(#soft2)" transform="translate(0 7)" d="M0,146 C120,106 240,186 360,146 C480,186 600,106 720,146 C840,106 960,186 1080,146 C1200,186 1320,106 1440,146 C1560,106 1680,186 1800,146 C1920,186 2040,106 2160,146 C2280,106 2400,186 2520,146 C2640,186 2760,106 2880,146"/>
+      <path fill="none" stroke="rgba(255,255,255,.16)" stroke-width="1.3" transform="translate(0 17)" d="M0,146 C120,106 240,186 360,146 C480,186 600,106 720,146 C840,106 960,186 1080,146 C1200,186 1320,106 1440,146 C1560,106 1680,186 1800,146 C1920,186 2040,106 2160,146 C2280,106 2400,186 2520,146 C2640,186 2760,106 2880,146"/>
+      <path fill="none" stroke="url(#crestGrad)" stroke-width="2.6" d="M0,146 C120,106 240,186 360,146 C480,186 600,106 720,146 C840,106 960,186 1080,146 C1200,186 1320,106 1440,146 C1560,106 1680,186 1800,146 C1920,186 2040,106 2160,146 C2280,106 2400,186 2520,146 C2640,186 2760,106 2880,146"/>
+      <path class="glint" fill="none" stroke="#ffffff" stroke-opacity=".95" stroke-width="3.5" stroke-linecap="round" filter="url(#soft2)" d="M0,146 C120,106 240,186 360,146 C480,186 600,106 720,146 C840,106 960,186 1080,146 C1200,186 1320,106 1440,146 C1560,106 1680,186 1800,146 C1920,186 2040,106 2160,146 C2280,106 2400,186 2520,146 C2640,186 2760,106 2880,146"/>
+    </svg>
+  </div>
+  <canvas id="gooCanvas"></canvas>
+  <canvas id="fxCanvas"></canvas>
+  <div class="grain"></div>
+  <div class="vignette"></div>
+</div>
+
+<div class="site">
+  <nav>
+    <div class="nav-inner">
+      <a class="brand" href="#top">
+        <span class="brand-mark" aria-hidden="true"><img src="saturnx-icon.svg" alt=""></span>
+        <span class="brand-name">Saturn<span>X</span></span>
+      </a>
+      <a class="btn btn-nav" href="downloads/SaturnX.exe" download data-download>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v13m0 0l-5-5m5 5l5-5M4 21h16"/></svg>
+        Download
+      </a>
+    </div>
+  </nav>
+
+  <header class="hero" id="top">
+    <h1>SaturnX</h1>
+    <p class="tagline">Download SaturnX.</p>
+    <a class="btn btn-download" href="downloads/SaturnX.exe" download data-download>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v13m0 0l-5-5m5 5l5-5M4 21h16"/></svg>
+      Download SaturnX
+    </a>
+    <p class="hint">Click anywhere to splash</p>
+  </header>
+</div>
+
+<div id="toast" role="status">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
+  <span id="toastText">Downloading SaturnX…</span>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const gooC = document.getElementById('gooCanvas');
+  const fxC  = document.getElementById('fxCanvas');
+  const gtx = gooC.getContext('2d');
+  const ftx = fxC.getContext('2d');
+  let W = innerWidth, H = innerHeight, DPR = Math.min(devicePixelRatio || 1, 1.5);
+  const SCALE = 0.45;
+
+  function resize(){
+    W = innerWidth; H = innerHeight;
+    gooC.width = Math.ceil(W * SCALE); gooC.height = Math.ceil(H * SCALE);
+    fxC.width = Math.ceil(W * DPR); fxC.height = Math.ceil(H * DPR);
+    ftx.setTransform(DPR,0,0,DPR,0,0);
+  }
+  resize(); addEventListener('resize', resize);
+
+  const rand = (a,b)=> a + Math.random()*(b-a);
+  const GREYS = ['#ffffff','#e8e8e8','#cfcfcf','#b5b5b5','#9a9a9a'];
+
+  const ambient = [];
+  const ambientCount = reduced ? 4 : 13;
+  for(let i=0;i<ambientCount;i++){
+    ambient.push({
+      r: rand(46,130), sp: rand(.12,.4), ph: rand(0,Math.PI*2),
+      ax: rand(60,240), ay: rand(50,190),
+      ox: rand(0,W), oy: rand(0,H),
+      c: GREYS[i % GREYS.length], a: rand(.55,.95)
+    });
+  }
+
+  const trail = [];
+  let drops = [];
+  let ripples = [];
+  const mouse = {x:-9999,y:-9999,px:-9999,py:-9999,down:false,last:0};
+
+  function spawnTrail(x,y,vx,vy,r,life){
+    trail.push({x,y,vx:vx||rand(-.4,.4),vy:vy||rand(-.4,.4),r:r||rand(16,44),life:life||rand(50,95),max:life||80});
+    if(trail.length>220) trail.splice(0, trail.length-220);
+  }
+
+  function splash(x,y,power){
+    const n = power ? 46 : 30;
+    for(let i=0;i<n;i++){
+      const ang = rand(0,Math.PI*2), sp = rand(1.2, power?11:7.5);
+      drops.push({x,y, vx:Math.cos(ang)*sp, vy:Math.sin(ang)*sp - rand(1,3.4), r: rand(1.4, power?7:5), life: rand(38,80)});
+    }
+    for(let i=0;i<7;i++){
+      const ang = rand(0,Math.PI*2), sp = rand(2, power?8:5);
+      spawnTrail(x,y, Math.cos(ang)*sp, Math.sin(ang)*sp - 1.5, rand(18, power?58:40), rand(60,110));
+    }
+    spawnTrail(x,y,0,-.6, power?86:62, 90);
+    ripples.push({x,y,r:6,alpha:.85,width:power?3:2});
+    ripples.push({x,y,r:2,alpha:.55,width:1.5,delay:8});
+  }
+
+  addEventListener('pointermove', e=>{
+    const dx = e.clientX - mouse.px, dy = e.clientY - mouse.py;
+    mouse.x = e.clientX; mouse.y = e.clientY; mouse.px = e.clientX; mouse.py = e.clientY;
+    const speed = Math.hypot(dx,dy);
+    const now = performance.now();
+    if(now - mouse.last > 16){
+      mouse.last = now;
+      if(speed > 1){
+        const n = mouse.down ? 3 : 1;
+        for(let i=0;i<n;i++) spawnTrail(e.clientX + rand(-6,6), e.clientY + rand(-6,6), dx*.06, dy*.06, rand(14, mouse.down?48:36));
+      }
+    }
+  }, {passive:true});
+
+  addEventListener('pointerdown', e=>{
+    mouse.down = true; mouse.x = e.clientX; mouse.y = e.clientY;
+    splash(e.clientX, e.clientY, false);
+  });
+  addEventListener('pointerup', ()=> mouse.down = false);
+
+  setTimeout(()=> splash(W/2, H*0.62, true), 500);
+
+  function drawBlob(ctx,x,y,r,color,alpha){
+    ctx.globalAlpha = alpha; ctx.fillStyle = color;
+    ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fill();
+  }
+
+  let t = 0;
+  function frame(){
+    t++;
+    gtx.setTransform(SCALE,0,0,SCALE,0,0);
+    gtx.clearRect(0,0,W,H);
+    for(const b of ambient){
+      const x = b.ox + Math.cos(t*b.sp*.016 + b.ph) * b.ax + (mouse.x>0 ? (mouse.x-W/2)*.035 : 0);
+      const y = b.oy + Math.sin(t*b.sp*.022 + b.ph*1.3) * b.ay + (mouse.y>0 ? (mouse.y-H/2)*.035 : 0);
+      const pulse = 1 + Math.sin(t*.02 + b.ph) * .12;
+      drawBlob(gtx, x, y, b.r*pulse, b.c, b.a);
+    }
+    for(let i=trail.length-1;i>=0;i--){
+      const p = trail[i];
+      p.x += p.vx; p.y += p.vy;
+      p.vx *= .96; p.vy = p.vy*.96 + .045;
+      p.life--;
+      const k = Math.max(p.life/p.max, 0);
+      const shrink = k < .35 ? k/.35 : 1;
+      drawBlob(gtx, p.x, p.y, Math.max(p.r*shrink,0), '#f2f2f2', Math.min(1, k*2));
+      if(p.life<=0) trail.splice(i,1);
+    }
+    gtx.globalAlpha = 1;
+
+    ftx.clearRect(0,0,W,H);
+    ripples = ripples.filter(r=>{
+      if(r.delay && r.delay>0){ r.delay--; return true; }
+      r.r += 4.2; r.alpha *= .94;
+      ftx.globalAlpha = Math.max(r.alpha,0);
+      ftx.strokeStyle = '#fff'; ftx.lineWidth = r.width;
+      ftx.beginPath(); ftx.arc(r.x, r.y, r.r, 0, Math.PI*2); ftx.stroke();
+      return r.alpha > .02;
+    });
+    drops = drops.filter(d=>{
+      d.x += d.vx; d.y += d.vy; d.vy += .22; d.vx *= .985; d.life--;
+      ftx.globalAlpha = Math.min(1, d.life/26);
+      ftx.fillStyle = '#fff';
+      ftx.beginPath(); ftx.arc(d.x, d.y, Math.max(d.r * (d.life/70), .4), 0, Math.PI*2); ftx.fill();
+      return d.life > 0;
+    });
+    ftx.globalAlpha = 1;
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  const toast = document.getElementById('toast');
+  let toastTimer;
+  document.querySelectorAll('[data-download]').forEach(a=>{
+    a.addEventListener('click', ()=>{
+      toast.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(()=> toast.classList.remove('show'), 3200);
+    });
+  });
+})();
+</script>
+</body>
+</html>
